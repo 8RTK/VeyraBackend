@@ -1,0 +1,61 @@
+# Local environments, credentials and IDE settings
+.venv/
+venv/
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+.pgpass
+pgpass.conf
+.pg_service.conf
+*.pem
+*.key
+*.p12
+*.pfx
+.aws
+
+# Local technical documentation
+/docs/
+/ANDROID_API_V2.md
+
+# Local assistant configuration and instructions
+[Aa][Gg][Ee][Nn][Tt][Ss]*.[Mm][Dd]
+CLAUDE.md
+GEMINI.md
+copilot-instructions.md
+.github/instructions/
+.github/agents/
+.github/prompts/
+.agents
+.codex
+.claude
+.cursor
+.cursorrules
+.windsurf
+.windsurfrules
+.mcp.json
+
+# Build and test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local data and logs
+backups/
+.runtime/
+*.dump
+*.backup
+*.sql.gz
+*.sqlite*
+*.log
+.DS_Store
+Thumbs.db
