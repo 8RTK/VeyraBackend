@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select, update
 
+from app.core.security import issue_access_token
 from app.models import AuthSession
 from app.services.rates import get_rate_provider
 from test_auth import PASSWORD, auth_client, headers, login, pytestmark, register
@@ -17,6 +18,23 @@ def bearer(tokens):
 
 def refresh_body(tokens):
     return {"refresh_token": tokens["refresh_token"]}
+
+
+def test_access_accepts_legacy_tokens_and_checks_session_ownership(auth_client):
+    client, connection, settings = auth_client
+    alice = register(client).json()
+    bob = register(client, "bob@example.com").json()
+    login(client)
+    session_id = connection.execute(select(AuthSession.id)).scalar_one()
+
+    legacy = issue_access_token(alice["id"], settings)
+    profile = client.get("/users/me", headers={"Authorization": f"Bearer {legacy}"})
+    assert profile.status_code == 200
+    assert profile.json() == alice
+
+    mismatched = issue_access_token(bob["id"], settings, session_id=session_id)
+    response = client.get("/users/me", headers={"Authorization": f"Bearer {mismatched}"})
+    assert response.status_code == 401
 
 
 def test_refresh_rotation_logout_and_expiry(auth_client):
