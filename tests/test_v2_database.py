@@ -38,7 +38,11 @@ def test_migration_and_concurrent_operations(operation):
             qid=uuid4()
             c.execute(text("""INSERT INTO exchange_quotes(id,user_id,source_currency,target_currency,source_amount,target_amount,rate,rate_date,table_number,expires_at)
                 VALUES (:id,:u,'PLN','EUR',40,10,.25,CURRENT_DATE,'test',CURRENT_TIMESTAMP+interval '1 minute')"""),{'id':qid,'u':uid})
-            command.upgrade(config,'head')
+            command.upgrade(config, '9c4758cb9831')
+            c.execute(text("UPDATE accounts SET name = 'Travel' WHERE currency = 'EUR'"))
+            command.upgrade(config, 'head')
+            names = dict(c.execute(select(Account.currency, Account.name)).all())
+            assert names == {"PLN": "Główny PLN", "EUR": "Travel"}
             account=c.execute(text('SELECT id,balance,is_default FROM accounts WHERE id=:id'),{'id':aid}).one()
             assert account.id==aid and account.balance==100 and account.is_default
             quote=c.execute(text('SELECT source_account_id,target_account_id FROM exchange_quotes WHERE id=:id'),{'id':qid}).one()

@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, Response
 
 from app.api.dependencies import AuthSettings, CurrentUser, SessionDependency
+from app.core.demo import DEMO_EMAIL
 from app.core.errors import DomainError
 from app.schemas.auth import TokenResponse
 from app.schemas.pin import EnrollDevice, NewPin, PasswordProof, PinLogin, DeviceSecret, PinStatus
@@ -18,6 +19,14 @@ def pin_gate(request: Request, response: Response, session: SessionDependency, s
 
 
 router = APIRouter(prefix="/auth/pin", tags=["Device PIN"], dependencies=[Depends(pin_gate)])
+
+
+@router.post("/demo-device", response_model=DeviceSecret, status_code=201)
+def enroll_demo(data: PasswordProof, user: CurrentUser, session: SessionDependency,
+                settings: AuthSettings) -> DeviceSecret:
+    if settings.app_env != "development" or user.email != DEMO_EMAIL:
+        raise DomainError(403, "demo_only")
+    return pin.enroll(session, user.id, "Veyra Demo", data.password.get_secret_value(), "1234")
 
 
 @router.post("/devices", response_model=DeviceSecret, status_code=201)

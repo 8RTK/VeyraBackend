@@ -196,3 +196,31 @@ def test_demo_seed_and_login(auth_client):
     with Session(connection, join_transaction_mode="create_savepoint") as session:
         with pytest.raises(ValueError):
             create_demo_user(session, settings)
+
+
+def test_demo_device_requires_development_demo_account_and_password(auth_client):
+    from app.services.demo import create_demo_user
+
+    client, connection, settings = auth_client
+    settings.demo_password = SecretStr(PASSWORD)
+    with Session(connection, join_transaction_mode="create_savepoint") as session:
+        create_demo_user(session, settings)
+    register(client)
+    regular_auth = headers(client)
+    demo_auth = headers(client, "test")
+    path = "/auth/pin/demo-device"
+    proof = {"password": PASSWORD}
+    assert client.post(path, headers=regular_auth, json=proof).status_code == 403
+    assert client.post(path, headers=demo_auth, json={"password": "wrong"}).status_code == 401
+    result = client.post(path, headers=demo_auth, json=proof)
+    assert result.status_code == 201
+    binding = result.json()
+    pin_login = client.post("/auth/pin/login", json={
+        "device_id": binding["device"]["id"],
+        "device_secret": binding["device_secret"],
+        "pin": "1234",
+    })
+    assert pin_login.status_code == 200
+    settings.app_env = "production"
+    assert client.post("https://testserver" + path, headers=regular_auth, json=proof).status_code == 403
+    assert client.post("https://testserver" + path, headers=demo_auth, json=proof).status_code == 401

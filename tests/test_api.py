@@ -57,6 +57,6 @@ def test_swagger_and_openapi(client):
         "/auth/refresh", "/auth/logout", "/transactions",
         "/users/me", "/accounts/me", "/accounts", "/fx/rates", "/fx/history",
         "/fx/chart", "/fx/quotes", "/fx/exchanges", "/accounts/{account_id}", "/accounts/transfers",
-        "/auth/pin/devices", "/auth/pin/login", "/auth/pin/status", "/auth/pin/reset",
+        "/auth/pin/demo-device", "/auth/pin/devices", "/auth/pin/login", "/auth/pin/status", "/auth/pin/reset",
         "/auth/pin/devices/{device_id}", "/auth/pin/devices/{device_id}/pin"
     }
