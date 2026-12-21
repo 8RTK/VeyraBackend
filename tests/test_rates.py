@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app.schemas.fx import RateHistory, RatePoint
-from app.services.rates import NbpProvider, RatesUnavailable, cross_rate
+from app.services.rates import NbpProvider, NbpTable, RatesUnavailable, cross_rate
 from app.services.rate_chart import render_chart
 
 
@@ -29,6 +29,35 @@ def test_history_chunking_and_empty_weekend():
     with patch.object(provider, "tables", return_value=[]) as tables:
         assert provider.history("EUR", "PLN", date(2026, 1, 1), date(2026, 12, 31)).points == []
         assert tables.call_count == 4
+
+
+def test_cache_evicts_only_the_least_recently_used_range():
+    provider = NbpProvider()
+    provider.CACHE_SIZE = 2
+    with patch.object(provider, "_fetch_tables", return_value=[]) as fetch:
+        for suffix in ("first", "second", "first", "third", "first", "second"):
+            provider.tables(suffix)
+        assert [call.args[0] for call in fetch.call_args_list] == ["first", "second", "third", "second"]
+
+
+def test_latest_keeps_its_fetch_time_even_if_history_evicts_it():
+    provider = NbpProvider()
+    provider.CACHE_SIZE = 1
+    table = NbpTable(
+        no="test",
+        effectiveDate=datetime.now(timezone.utc).date(),
+        rates=[{"code": "EUR", "mid": "4.20"}, {"code": "USD", "mid": "3.90"}],
+    )
+    def evict_while_reading(row):
+        provider.tables("history")
+        return NbpProvider.rates(row)
+
+    with patch.object(provider, "_fetch_tables", return_value=[table]) as fetch:
+        first = provider.latest()
+        with patch.object(provider, "rates", side_effect=evict_while_reading):
+            second = provider.latest()
+        assert first.fetched_at == second.fetched_at
+        assert fetch.call_count == 2
 
 
 def test_timeout():

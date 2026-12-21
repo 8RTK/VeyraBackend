@@ -5,6 +5,7 @@ from uuid import UUID
 import jwt
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -42,24 +43,24 @@ def current_user(
     try:
         claims = decode_access_claims(credentials.credentials, settings)
         user_id = int(claims["sub"])
-    except jwt.InvalidTokenError:
+        session_id = UUID(claims["sid"]) if "sid" in claims else None
+        device_id = UUID(claims["device_id"]) if "device_id" in claims else None
+    except (jwt.InvalidTokenError, ValueError, TypeError, AttributeError):
         raise unauthorized from None
-    user = session.get(User, user_id)
+
+    # Access tokens issued before refresh sessions were introduced have no sid.
+    statement = select(User).where(User.id == user_id)
+    if session_id is not None:
+        statement = statement.join(AuthSession, AuthSession.user_id == User.id).where(
+            AuthSession.id == session_id,
+            AuthSession.revoked_at.is_(None),
+            AuthSession.expires_at > utcnow(),
+        )
+    user = session.scalar(statement)
     if user is None or (user.email == DEMO_EMAIL and settings.app_env != "development"):
         raise unauthorized
-    if "sid" in claims:
-        try:
-            auth_session = session.get(AuthSession, UUID(claims["sid"]))
-        except (ValueError, TypeError, AttributeError):
-            raise unauthorized from None
-        if (auth_session is None or auth_session.user_id != user.id
-                or auth_session.revoked_at is not None or auth_session.expires_at <= utcnow()):
-            raise unauthorized
-    if "device_id" in claims:
-        try:
-            device = session.get(DeviceBinding, UUID(claims["device_id"]))
-        except (ValueError, TypeError, AttributeError):
-            raise unauthorized from None
+    if device_id is not None:
+        device = session.get(DeviceBinding, device_id)
         if (device is None or device.user_id != user.id or not device_active(device, user)
                 or device.version != claims.get("device_version")):
             raise unauthorized
